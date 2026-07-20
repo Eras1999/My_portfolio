@@ -63,6 +63,21 @@
     if (section) {
       e.preventDefault()
 
+      // Keep the address bar's hash in sync with the section actually
+      // being shown, since preventDefault() above stops the browser's
+      // normal hash-updating behavior. Without this, the hash stays
+      // stuck on whatever it was on first load, and refreshing always
+      // jumps back to that same (wrong) section.
+      let newHash = this.hash || '#header'
+      if (window.location.hash !== newHash) {
+        if (history.pushState) {
+          history.replaceState(null, '', newHash === '#header' ? (window.location.pathname + window.location.search) : newHash)
+        } else {
+          window.location.hash = newHash
+        }
+      }
+      sessionStorage.setItem('activeSection', newHash)
+
       let navbar = select('#navbar')
       let header = select('#header')
       let sections = select('section', true)
@@ -113,17 +128,26 @@
    * Activate/show sections on load with hash links
    */
   window.addEventListener('load', () => {
-    if (window.location.hash) {
-      let initial_nav = select(window.location.hash)
+    // The URL hash is now kept accurate on every click (see above), so it's
+    // the primary source of truth. sessionStorage is just a fallback in case
+    // the hash is ever missing (e.g. a redirect stripped it).
+    let targetHash = window.location.hash || sessionStorage.getItem('activeSection')
+
+    if (targetHash && targetHash !== '#header') {
+      let initial_nav = select(targetHash)
 
       if (initial_nav) {
+        if (window.location.hash !== targetHash) {
+          history.replaceState(null, '', targetHash)
+        }
+
         let header = select('#header')
         let navlinks = select('#navbar .nav-link', true)
 
         header.classList.add('header-top')
 
         navlinks.forEach((item) => {
-          if (item.getAttribute('href') == window.location.hash) {
+          if (item.getAttribute('href') == targetHash) {
             item.classList.add('active')
           } else {
             item.classList.remove('active')
@@ -134,8 +158,10 @@
           initial_nav.classList.add('section-show')
         }, 350);
 
-        scrollto(window.location.hash)
+        scrollto(targetHash)
       }
+    } else {
+      sessionStorage.removeItem('activeSection')
     }
   });
 
